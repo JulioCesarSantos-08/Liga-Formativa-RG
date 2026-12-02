@@ -1,5 +1,7 @@
+import { instalarNotaPuntos } from "./notaPuntos.js";
+instalarNotaPuntos();
 import { sumarDefaultTabla } from "../resultadosDefault.js";
-import { sumarPuntosEmpate, partidoFueraDeClasificacion } from "../puntosPartido.js";
+import { sumarPuntosPartido, partidoFueraDeClasificacion } from "../puntosPartido.js";
 import {
     collection,
     getDocs
@@ -357,13 +359,15 @@ function construirRankingGeneral() {
                 golesLocal;
 
 
+            sumarPuntosPartido({...partido,golesLocal,golesVisitante}, local, visitante);
+
             if (
                 golesLocal >
                 golesVisitante
             ) {
 
                 local.pg += 1;
-                local.pts += 3;
+
 
                 visitante.pp += 1;
 
@@ -373,7 +377,7 @@ function construirRankingGeneral() {
             ) {
 
                 visitante.pg += 1;
-                visitante.pts += 3;
+
 
                 local.pp += 1;
 
@@ -382,7 +386,7 @@ function construirRankingGeneral() {
                 local.pe += 1;
                 visitante.pe += 1;
 
-                sumarPuntosEmpate(partido, local, visitante);
+
 
             }
 

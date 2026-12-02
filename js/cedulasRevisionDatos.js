@@ -1,4 +1,4 @@
-import {motivoAlertaParticipacion} from "./alertasParticipacion.js";
+import {motivosImpedimento} from "./alertasParticipacion.js";
 import {cambiosDisciplina,estadoCategoria,temporadaDisciplina,fechaPartido} from "./disciplinaCategoria.js";
 import {collection,doc,getDocFromServer,getDocsFromServer,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
 import {db,auth} from "./firebase.js";
@@ -17,6 +17,7 @@ export async function guardarRevisionCedula(partidoId,resolver,opciones={}) {
     const control=await getDocFromServer(controlRef);
     const version=Number(control.exists()?control.data().version || 0:0);
     const consulta=await getDocsFromServer(collection(db,"cedulas"));
+    const consultaCategorias=await getDocsFromServer(collection(db,"categorias"));
     const consultaPrestamos=await getDocsFromServer(collection(db,"prestamosJugadores"));
     const cedulaRef=doc(db,"cedulas",partidoId),partidoRef=doc(db,"partidos",partidoId);
     const refs=[...new Map([...consulta.docs.map(s=>[s.id,s.ref]),[partidoId,cedulaRef]]).values()];
@@ -74,6 +75,9 @@ export async function guardarRevisionCedula(partidoId,resolver,opciones={}) {
         const ids=oficialAntes || oficialDespues ? [...new Set([...idsEventos(anterior),...idsEventos(cedula),...afectados,...presentes])].filter(Boolean):[];
         if (ids.length>400) throw new Error("La cédula tiene demasiados jugadores en eventos. Revisa los datos.");
         const jugadores=await Promise.all(ids.map(id=>tx.get(doc(db,"jugadores",id))));
+        const categoriasSnapshots=await Promise.all(consultaCategorias.docs.map(s=>tx.get(s.ref)));
+        const categorias=categoriasSnapshots.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id}));
+        const prestamosSnapshots = await Promise.all(consultaPrestamos.docs.filter(s => ids.includes(s.data().jugadorId)).map(s => tx.get(s.ref)));
         const revisar=[];
         const cambios=jugadores.flatMap((s,i)=>{
             if (!s.exists()) {
@@ -82,7 +86,15 @@ export async function guardarRevisionCedula(partidoId,resolver,opciones={}) {
             }
             const jugador = {...s.data(),id:ids[i]};
             if (oficialDespues && !oficialAntes && !anterior.devolucionCedula && !editar && cedula.resueltoPorDefault !== true && presentes.includes(ids[i])) {
-                if (motivoAlertaParticipacion(jugador)) throw new Error((jugador.nombreCompleto || jugador.nombre || "Jugador") + ": alerta de registro activa. " + motivoAlertaParticipacion(jugador));
+                const equipoId=(cedula.presentesLocal || []).includes(jugador.id) ? partido.localId : partido.visitanteId;
+                let participante=jugador;
+                if (jugador.equipoId !== equipoId) {
+                    const prestamo=prestamosSnapshots.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id})).find(p=>p.jugadorId===jugador.id && p.activo===true && String(p.estado || "").toLowerCase()==="activo" && (p.equipoDestinoId || p.equipoId)===equipoId && p.equipoOrigenId===jugador.equipoId && (!p.categoriaDestinoId || p.categoriaDestinoId===partido.categoriaId));
+                    if (!prestamo) throw new Error("Un refuerzo ya no tiene autorización activa. Revisa el pase de lista.");
+                    participante={...jugador,numero:prestamo.dorsalRefuerzo ?? jugador.numero ?? jugador.dorsal,esRefuerzo:true,prestamoId:prestamo.id,equipoOrigenPrestamoId:prestamo.equipoOrigenId,categoriaOrigenPrestamo:categorias.find(c=>c.id===(jugador.categoriaId || prestamo.categoriaOrigenId))};
+                }
+                const impedimentos=motivosImpedimento(participante,categorias.find(c=>c.id===partido.categoriaId),cedulas,partido);
+                if (impedimentos.length) throw new Error((jugador.nombreCompleto || jugador.nombre || "Jugador") + ": " + impedimentos.join(" · "));
                 if (!fechaPartido(cedula)) throw new Error("Registra la fecha del partido antes de cerrar la cédula.");
                 const estado = estadoCategoria(jugador,partido.categoriaId,cedulas,temporada,{...cedula,id:partidoId});
                 if (estado.suspendido || jugador.activo === false) throw new Error((jugador.nombreCompleto || jugador.nombre || "Jugador") + ": no está habilitado en esta categoría. Revisa el pase de lista.");
@@ -93,7 +105,7 @@ export async function guardarRevisionCedula(partidoId,resolver,opciones={}) {
             const estadisticas = [...idsEventos(anterior),...idsEventos(cedula)].includes(ids[i]) ? totalesJugador(ids[i],despues) : {};
             return [{ref:s.ref,datos:{...estadisticas,...sancion,actualizadoEn:fecha}}];
         });
-        const prestamosSnapshots = await Promise.all(consultaPrestamos.docs.filter(s => ids.includes(s.data().jugadorId)).map(s => tx.get(s.ref)));
+
         const publicas = new Map();
         for (const s of jugadores.filter(s=>s.exists())) {
             const cambio=cambios.find(c=>c.ref.path===s.ref.path);

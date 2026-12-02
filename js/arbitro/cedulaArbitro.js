@@ -1,3 +1,4 @@
+import {repartoPuntos,validarPenales} from "../puntosPartido.js";
 import {aplicarDisciplina,aplicarDorsalRefuerzo,temporadaDisciplina} from "../disciplinaCategoria.js";
 import {cargarHistorialDisciplina} from "../disciplinaCategoriaDatos.js";
 import { instalarDefaultCedula, guardarCedulaProtegida } from "./defaultCedula.js";
@@ -1685,6 +1686,10 @@ function actualizarContadoresTexto() {
 
 
 function actualizarBloquePenales() {
+    const puntos = repartoPuntos({golesLocal:golesLocal.value,golesVisitante:golesVisitante.value,huboPenales:huboPenales.checked,penalesLocal:penalesLocal.value,penalesVisitante:penalesVisitante.value});
+    const avisoPuntos = document.getElementById("repartoPuntosCedula");
+    if (avisoPuntos) avisoPuntos.textContent = `Puntos: local ${puntos.local} · visitante ${puntos.visitante}${puntos.pendiente ? " · Falta registrar un ganador de penales" : ""}`;
+
 
     bloquePenales.classList.toggle(
         "oculto",
@@ -2699,6 +2704,10 @@ function validarCedula() {
 
     }
 
+
+    try {
+        validarPenales({huboPenales:huboPenales.checked,penalesLocal:penalesLocal.value,penalesVisitante:penalesVisitante.value});
+    } catch (error) { return {ok:false,mensaje:error.message}; }
 
     if (
         huboPenales.checked

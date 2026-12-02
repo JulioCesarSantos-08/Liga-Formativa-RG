@@ -1,7 +1,7 @@
 import {collection,getDocsFromServer} from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
 import {db} from "../firebase.js";
 import {sumarDefaultTabla} from "../resultadosDefault.js";
-import { sumarPuntosEmpate, partidoFueraDeClasificacion } from "../puntosPartido.js";
+import { sumarPuntosPartido, partidoFueraDeClasificacion } from "../puntosPartido.js";
 const texto=v=>String(v ?? "").trim();
 const normal=v=>texto(v).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const primero=valores=>valores.find(v=>typeof v==="string" && v.trim())?.trim() || "";
@@ -48,9 +48,10 @@ export function aplicarClasificacionEquipos(equipos,partidos) {
         }
         const gl=goles(p,"local"),gv=goles(p,"visitante");if(gl===null || gv===null)continue;
         local.pj++;visitante.pj++;local.gf+=gl;local.gc+=gv;visitante.gf+=gv;visitante.gc+=gl;
-        if(gl>gv){local.pg++;local.pts+=3;visitante.pp++;}
-        else if(gl<gv){visitante.pg++;visitante.pts+=3;local.pp++;}
-        else{local.pe++;visitante.pe++;sumarPuntosEmpate(p,local,visitante);}
+        sumarPuntosPartido({...p,golesLocal:gl,golesVisitante:gv},local,visitante);
+        if(gl>gv){local.pg++;visitante.pp++;}
+        else if(gl<gv){visitante.pg++;local.pp++;}
+        else{local.pe++;visitante.pe++;}
     }
     return equipos.map(e=>{const datos=mapa.get(e.id);return {...datos,dg:datos.gf-datos.gc};});
 }

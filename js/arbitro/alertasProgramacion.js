@@ -5,6 +5,7 @@ import {alertasDelPartido} from "../alertasParticipacion.js";
 export function crearAlertasProgramacion() {
     const equipos = new Map();
     const vistas = new Set();
+    const generales = new Map();
     let paradas = [];
     const enlace = document.createElement("link");
     enlace.rel = "stylesheet";
@@ -18,9 +19,9 @@ export function crearAlertasProgramacion() {
     function pintar(vista) {
         const {partido, nodo} = vista;
         const datos = [partido.localId, partido.visitanteId].map(id => equipos.get(id));
-        const fuentes = datos.flatMap(d => d ? [...d.fuentes.values(), ...[...d.refuerzos.values()].map(r => r.fuente)] : [{lista:[], pendiente:true}]);
+        const fuentes = [...generales.values(), ...datos.flatMap(d => d ? [...d.fuentes.values(), ...[...d.refuerzos.values()].map(r => r.fuente)] : [{lista:[], pendiente:true}])];
         const pendiente = fuentes.some(f => f.pendiente);
-        const error = fuentes.some(f => f.error);
+        let error = fuentes.some(f => f.error);
         const cache = fuentes.some(f => f.cache);
         const jugadores = new Map();
         const prestamos = new Map();
@@ -31,15 +32,20 @@ export function crearAlertasProgramacion() {
             }
             for (const r of d.refuerzos.values()) for (const j of r.fuente.lista) jugadores.set(j.id,j);
         }
-        const alertas = alertasDelPartido(partido,[...jugadores.values()],[...prestamos.values()]);
+        const categorias = generales.get("categorias")?.lista || [];
+        if (!pendiente && !categorias.some(c => c.id === partido.categoriaId)) error = true;
+        for (const d of datos.filter(Boolean)) for (const r of d.refuerzos.values()) {
+            if (!r.fuente.pendiente && !r.fuente.lista.length) error = true;
+        }
+        const historial = [...generales].filter(([k]) => k !== "categorias").flatMap(([,f]) => f.lista);
+        const alertas = alertasDelPartido(partido,[...jugadores.values()],[...prestamos.values()],categorias,historial);
         nodo.replaceChildren();
-        nodo.dataset.estado = alertas.length ? "alerta" : error || cache ? "error" : pendiente ? "carga" : "bien";
-        nodo.append(elemento("h3", alertas.length
-            ? `No habilitados: ${alertas.length} jugador(es) con alerta`
-            : error || cache ? "Alertas sin verificar con el servidor"
-            : pendiente ? "Consultando alertas de jugadores…" : "Sin alertas de registro activas"));
+        nodo.dataset.estado = error || cache ? "error" : pendiente ? "carga" : alertas.length ? "alerta" : "bien";
+        nodo.append(elemento("h3", error || cache ? "Alertas sin verificar con el servidor"
+            : pendiente ? "Consultando alertas de jugadores…"
+            : alertas.length ? `No habilitados: ${alertas.length} jugador(es) con alerta` : "Sin impedimentos detectados"));
         if (alertas.length) {
-            nodo.append(elemento("p", "Estos jugadores no pueden participar mientras su alerta siga activa. El DT debe corregir el registro y administración retirar la alerta."));
+            nodo.append(elemento("p", "Revisa los motivos de cada jugador antes de autorizar su participación. Las alertas de registro las retira administración; las suspensiones se cumplen con partidos de su equipo en esta categoría."));
             const lista = document.createElement("ul");
             for (const j of alertas) {
                 const fila = document.createElement("li");
@@ -51,11 +57,11 @@ export function crearAlertasProgramacion() {
             }
             nodo.append(lista);
         } else if (!pendiente && !error && !cache) {
-            nodo.append(elemento("p","La revisión de suspensiones y demás requisitos se realiza en el pase de lista."));
+            nodo.append(elemento("p","Registro, edad y disciplina consultados. Confirma identidad, credencial y alineación en el pase de lista. Los partidos futuros todavía no descuentan suspensiones."));
         }
         if (error || cache) nodo.append(elemento("p","La información puede estar incompleta o desactualizada. Revisa tu conexión y recarga antes del pase de lista."));
         else if (pendiente && alertas.length) nodo.append(elemento("p","Todavía se están consultando otros registros."));
-        if (!pendiente && !error && !cache) nodo.append(elemento("p","Estado actual del registro; no modifica cédulas de partidos anteriores."));
+        if (!pendiente && !error && !cache) nodo.append(elemento("p","Estado actual de los jugadores, incluidas suspensiones. Puede cambiar antes del encuentro; no describe la habilitación histórica de partidos anteriores."));
     }
     function actualizar() {
         for (const vista of vistas) {
@@ -85,10 +91,19 @@ export function crearAlertasProgramacion() {
         for (const d of equipos.values()) for (const r of d.refuerzos.values()) r.parar();
         paradas = [];
         equipos.clear();
+        generales.clear();
     }
     return {
         cargar(partidos) {
             detener();
+            const categorias = {lista:[],pendiente:true};
+            generales.set("categorias",categorias);
+            paradas.push(observar(collection(db,"categorias"),categorias));
+            for (const id of new Set(partidos.map(p => p.categoriaId).filter(Boolean))) {
+                const fuente = {lista:[],pendiente:true};
+                generales.set(id,fuente);
+                paradas.push(observar(query(collection(db,"cedulas"),where("categoriaId","==",id)),fuente));
+            }
             for (const id of new Set(partidos.flatMap(p => [p.localId,p.visitanteId]).filter(Boolean))) {
                 const d = {fuentes:new Map(),refuerzos:new Map()};
                 for (const tipo of ["jugadores","destino","legado"]) d.fuentes.set(tipo,{lista:[],pendiente:true});
@@ -114,7 +129,7 @@ export function crearAlertasProgramacion() {
         crearAviso(partido) {
             const nodo = document.createElement("section");
             nodo.className = "alertas-programacion";
-            nodo.setAttribute("aria-label","Alertas de registro de los jugadores");
+            nodo.setAttribute("aria-label","Impedimentos de participación de los jugadores");
             const vista = {partido,nodo};
             vistas.add(vista);
             pintar(vista);

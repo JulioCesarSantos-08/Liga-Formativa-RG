@@ -1,4 +1,4 @@
-import {motivoAlertaParticipacion} from "../alertasParticipacion.js";
+import {motivoAlertaParticipacion,motivosImpedimento} from "../alertasParticipacion.js";
 import {aplicarDisciplina,aplicarDorsalRefuerzo,temporadaDisciplina} from "../disciplinaCategoria.js";
 import {cargarHistorialDisciplina} from "../disciplinaCategoriaDatos.js";
 import { instalarAvisoRevision } from "./revisionCedulaAviso.js";
@@ -490,7 +490,7 @@ async function cargarJugadores() {
     const historialDisciplina = await cargarHistorialDisciplina();
     const cedulaNumeros = historialDisciplina.find(c => c.id === partido.id);
 
-    const [snapshotJugadores, snapshotPrestamos] =
+    const [snapshotJugadores, snapshotPrestamos, snapshotCategorias] =
         await Promise.all([
             getDocsFromServer(
                 collection(
@@ -503,8 +503,10 @@ async function cargarJugadores() {
                     db,
                     "prestamosJugadores"
                 )
-            )
+            ),
+            getDocsFromServer(collection(db,"categorias"))
         ]);
+    const categorias = snapshotCategorias.docs.map(d => ({...d.data(),id:d.id}));
 
 
     const todos =
@@ -544,6 +546,7 @@ async function cargarJugadores() {
         const refuerzos = prestamosActivos
             .filter(prestamo =>
                 (prestamo.equipoDestinoId || prestamo.equipoId) === equipoId &&
+                (!prestamo.categoriaDestinoId || prestamo.categoriaDestinoId === partido.categoriaId) &&
                 prestamo.equipoOrigenId &&
                 prestamo.equipoOrigenId !== equipoId
             )
@@ -557,6 +560,7 @@ async function cargarJugadores() {
                     !jugador ||
                     jugador.activo === false ||
                     jugador.equipoId !== prestamo.equipoOrigenId ||
+                    (prestamo.categoriaOrigenId && jugador.categoriaId && prestamo.categoriaOrigenId !== jugador.categoriaId) ||
                     idsPropios.has(jugador.id)
                 ) {
                     return null;
@@ -565,6 +569,7 @@ async function cargarJugadores() {
                 return {
                     ...aplicarDorsalRefuerzo(jugador,prestamo),
                     esRefuerzo: true,
+                    categoriaOrigenPrestamo:categorias.find(c => c.id === (jugador.categoriaId || prestamo.categoriaOrigenId)),
                     prestamoId: prestamo.id,
                     equipoOrigenPrestamoId:
                         prestamo.equipoOrigenId,
@@ -584,6 +589,7 @@ async function cargarJugadores() {
 
         return [...unicos.values()].map(j => {
             const actual = aplicarDisciplina(j,partido.categoriaId,historialDisciplina,temporadaDisciplina(partido),partido);
+            actual.impedimentosParticipacion = motivosImpedimento(j,categorias.find(c => c.id === partido.categoriaId),historialDisciplina,partido);
             const numero = cedulaNumeros?.[equipoId === partido.localId ? "dorsalesLocal" : "dorsalesVisitante"]?.[j.id];
             return numero === undefined ? actual : {...actual,numero,dorsal:numero};
         }).sort(
@@ -1022,6 +1028,7 @@ function alternarJugador(
 
 
 function puedeJugar(jugador) {
+    if (jugador.impedimentosParticipacion?.length) return false;
     if (motivoAlertaParticipacion(jugador)) return false;
 
     if (
@@ -1053,6 +1060,7 @@ function puedeJugar(jugador) {
 
 
 function motivoNoDisponible(jugador) {
+    if (jugador.impedimentosParticipacion?.length) return jugador.impedimentosParticipacion.join(" · ");
     if (motivoAlertaParticipacion(jugador)) return "Alerta de registro: " + motivoAlertaParticipacion(jugador);
     if (jugador.bajaTemporada) return "Baja por tercera sanción en esta categoría";
 

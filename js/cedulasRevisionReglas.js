@@ -1,3 +1,4 @@
+import {validarPenales} from "./puntosPartido.js";
 import {duracionRoja} from "./disciplinaCategoria.js";
 export const esCedulaOficial = c => ["registrada","enviada"].includes(c?.estado);
 export const revisionCedula = c => Number(c?.revisionCedula || 0);
@@ -15,6 +16,7 @@ export function totalesJugador(id, cedulas) {
 }
 export function validarResultadoCedula(c,p) {
     if (c.resueltoPorDefault===true) return;
+    validarPenales(c);
     for (const campo of ["golesLocal","golesVisitante"]) {
         if (!Number.isInteger(c[campo]) || c[campo]<0 || c[campo]>99) throw new Error("El marcador debe ser un entero de 0 a 99.");
     }

@@ -1,4 +1,4 @@
-const CACHE_NAME = "liga-rio-grande-alertas-arbitro-1";
+const CACHE_NAME = "liga-rio-grande-penales-pendientes-3";
 
 const CACHE_PREFIX = "liga-rio-grande-";
 

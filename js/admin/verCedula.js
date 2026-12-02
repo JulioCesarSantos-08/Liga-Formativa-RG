@@ -1,3 +1,5 @@
+import {abrirCorreccionPenales} from "./penalesCedula.js";
+import {repartoPuntos} from "../puntosPartido.js";
 import {collection,doc,getDocFromServer,getDocsFromServer,onSnapshot,query,where} from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
 import {db} from "../firebase.js";
 import {protegerPagina} from "../roles.js";
@@ -17,6 +19,10 @@ let partido=null,cedula={},jugadores=new Map(),versionVista=0,ocupado=false,tipo
 if (usuario && id) { configurar();await cargar(); }
 else if (usuario) $("crEstado").textContent="No se recibió el partido.";
 function configurar() {
+    const boton = document.createElement("button");
+    boton.id = "crPenales"; boton.textContent = "Corregir penales"; boton.className = "cr-primario";
+    $("crAcciones").append(boton);
+    boton.onclick = () => {if (!ocupado && !viva) abrirCorreccionPenales(partido,cedula);};
     $("crImprimir").onclick=()=>window.print();
     $("crDevolver").onclick=()=>abrir("devolver");
     $("crEditarDefault").onclick=()=>abrir("default");
@@ -67,6 +73,10 @@ function renderizar() {
     let html=`<section class="cr-hero"><p>${escapar(p.categoriaNombre || c.categoriaNombre)} · ${escapar(p.jornadaNombre || c.jornadaNombre)}</p><h1>${escapar(local)} vs ${escapar(visitante)}</h1><div class="cr-marcador">${escapar(marcador)}</div><p>${escapar(estado)}${oficial?" · Resultado oficial":" · Sin efecto oficial"}</p></section>`;
     if(devuelta) html+=`<section class="cr-aviso"><h2>Motivo de la devolución</h2><p>${escapar(c.devolucionCedula.motivo)}</p><p>${escapar(c.devolucionCedula.porNombre)} · ${escapar(momento(c.devolucionCedula.en))}</p><p>El árbitro conserva lo capturado y puede corregirlo y reenviarlo.</p></section>`;
     html+=tarjeta("Datos del encuentro",datos([["Fecha",p.fecha],["Hora · Oaxaca",p.hora],["Campo",p.campo],["Árbitro asignado",p.arbitroNombre || c.arbitroNombre],["Asistente 1",c.arbitroAsistente1],["Asistente 2",c.arbitroAsistente2],["Inicio del primer tiempo",c.inicioPrimerTiempo],["Fin del primer tiempo",c.finPrimerTiempo],["Inicio del segundo tiempo",c.inicioSegundoTiempo],["Fin del segundo tiempo",c.finSegundoTiempo],["Tanda de penales",c.huboPenales?`${c.penalesLocal ?? "—"} – ${c.penalesVisitante ?? "—"}`:"No"]]));
+    if (oficial && !c.resueltoPorDefault) {
+        const puntos = repartoPuntos(c);
+        html+=tarjeta("Reparto de puntos",datos([[local,puntos.local],[visitante,puntos.visitante],["Penales",puntos.pendiente ? "Punto pendiente: usa Corregir penales para registrar al ganador" : "Punto de penales asignado"]]));
+    }
     if(c.resueltoPorDefault) html+=tarjeta("Resolución por default",datos([["Ganador",c.ganadorId===p.localId?local:visitante],["Motivo",c.motivoDefault],["Resuelta por",c.resueltoPorNombre],["Fecha de resolución",momento(c.resueltoEn)]]));
     html+=tarjeta("Asistencia y alineación · "+local,listaPlantilla("local"));
     html+=tarjeta("Asistencia y alineación · "+visitante,listaPlantilla("visitante"));
@@ -85,6 +95,7 @@ function renderizar() {
     const revisar=[...jugadores].filter(([,j])=>j.revisionDisciplinaPendiente?.partidoId===id);
     if(revisar.length) html+=`<section class="cr-aviso"><h2>Suspensiones que requieren revisión</h2><p>Se conservaron sanciones antiguas cuyo origen no se puede distinguir de una sanción manual.</p><p>${escapar(revisar.map(([j])=>nombre(j)).join(", "))}</p><a href="adminDisciplina.html">Revisar disciplina</a></section>`;
     $("crDetalle").innerHTML=html;$("crEstado").textContent="";$("crAcciones").hidden=false;
+    $("crPenales").hidden=!oficial || !!c.resueltoPorDefault;
     $("crDevolver").hidden=!oficial;$("crEditar").hidden=!!c.resueltoPorDefault;
     $("crEditar").href="adminEditarCedula.html?partido="+encodeURIComponent(id);
     $("crEditarDefault").hidden=!oficial || !c.resueltoPorDefault;

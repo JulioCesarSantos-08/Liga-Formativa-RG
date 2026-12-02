@@ -1,3 +1,4 @@
+import {motivoAlertaParticipacion} from "./alertasParticipacion.js";
 import {cambiosDisciplina,estadoCategoria,temporadaDisciplina,fechaPartido} from "./disciplinaCategoria.js";
 import {collection,doc,getDocFromServer,getDocsFromServer,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
 import {db,auth} from "./firebase.js";
@@ -81,6 +82,7 @@ export async function guardarRevisionCedula(partidoId,resolver,opciones={}) {
             }
             const jugador = {...s.data(),id:ids[i]};
             if (oficialDespues && !oficialAntes && !anterior.devolucionCedula && !editar && cedula.resueltoPorDefault !== true && presentes.includes(ids[i])) {
+                if (motivoAlertaParticipacion(jugador)) throw new Error((jugador.nombreCompleto || jugador.nombre || "Jugador") + ": alerta de registro activa. " + motivoAlertaParticipacion(jugador));
                 if (!fechaPartido(cedula)) throw new Error("Registra la fecha del partido antes de cerrar la cédula.");
                 const estado = estadoCategoria(jugador,partido.categoriaId,cedulas,temporada,{...cedula,id:partidoId});
                 if (estado.suspendido || jugador.activo === false) throw new Error((jugador.nombreCompleto || jugador.nombre || "Jugador") + ": no está habilitado en esta categoría. Revisa el pase de lista.");

@@ -1,0 +1,11 @@
+.alertas-programacion{margin:14px 0;padding:14px;border:1px solid #d69991;border-left:5px solid #b42318;border-radius:14px;background:#fff0e9;color:#75281f;overflow-wrap:anywhere;text-align:left}
+.alertas-programacion h3{margin:0 0 7px;font-size:1rem;line-height:1.35;color:#9c2018}
+.alertas-programacion p{margin:6px 0;font-size:.88rem;line-height:1.5}
+.alertas-programacion ul{margin:12px 0 0;padding:0;list-style:none}
+.alertas-programacion li{padding:10px 0;border-top:1px solid #e6bbb2;font-size:.9rem;line-height:1.45}
+.alertas-programacion li strong,.alertas-programacion li span{display:block}
+.alertas-programacion li span{font-size:.82rem;color:#71483c}
+.alertas-programacion[data-estado="bien"]{border-color:#99b8a1;background:#edf5e6;color:#24513b}
+.alertas-programacion[data-estado="bien"] h3{color:#24513b}
+.alertas-programacion[data-estado="carga"],.alertas-programacion[data-estado="error"]{background:#fff1cc;border-color:#c09940;color:#654b15}
+.alertas-programacion[data-estado="carga"] h3,.alertas-programacion[data-estado="error"] h3{color:#654b15}

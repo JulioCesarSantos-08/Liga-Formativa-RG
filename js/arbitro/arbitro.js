@@ -1,3 +1,4 @@
+import {crearAlertasProgramacion} from "./alertasProgramacion.js";
 import { iniciarAvisosCedulas } from "./revisionCedulaAviso.js";
 import { exigirDocumentacionArbitro } from "./documentacionArbitro.js";
 
@@ -64,6 +65,9 @@ const toastIcono = document.getElementById("toastIcono");
 const toastTitulo = document.getElementById("toastTitulo");
 const toastTexto = document.getElementById("toastTexto");
 
+
+const alertasProgramacion = crearAlertasProgramacion();
+window.addEventListener("pagehide", event => { if (!event.persisted) alertasProgramacion.detener(); });
 
 let usuarioActual = null;
 
@@ -342,6 +346,8 @@ async function cargarDatos() {
                     ordenarPartidos
                 );
 
+
+        alertasProgramacion.cargar(partidos);
 
         actualizarResumen();
 
@@ -771,6 +777,8 @@ function renderizarPartidos(lista) {
                 }
             );
 
+
+            card.insertBefore(alertasProgramacion.crearAviso(partido), card.querySelector(".btn-ver-partido"));
 
             listaPartidos.appendChild(
                 card

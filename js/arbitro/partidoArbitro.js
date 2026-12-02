@@ -1,10 +1,11 @@
+import {motivoAlertaParticipacion} from "../alertasParticipacion.js";
 import {aplicarDisciplina,aplicarDorsalRefuerzo,temporadaDisciplina} from "../disciplinaCategoria.js";
 import {cargarHistorialDisciplina} from "../disciplinaCategoriaDatos.js";
 import { instalarAvisoRevision } from "./revisionCedulaAviso.js";
 import { instalarDefaultCedula } from "./defaultCedula.js";
 import {
     collection,
-    getDocs,
+    getDocsFromServer,
     doc,
     getDoc,
     setDoc,
@@ -491,13 +492,13 @@ async function cargarJugadores() {
 
     const [snapshotJugadores, snapshotPrestamos] =
         await Promise.all([
-            getDocs(
+            getDocsFromServer(
                 collection(
                     db,
                     "jugadores"
                 )
             ),
-            getDocs(
+            getDocsFromServer(
                 collection(
                     db,
                     "prestamosJugadores"
@@ -1021,6 +1022,7 @@ function alternarJugador(
 
 
 function puedeJugar(jugador) {
+    if (motivoAlertaParticipacion(jugador)) return false;
 
     if (
         jugador.activo === false
@@ -1051,6 +1053,7 @@ function puedeJugar(jugador) {
 
 
 function motivoNoDisponible(jugador) {
+    if (motivoAlertaParticipacion(jugador)) return "Alerta de registro: " + motivoAlertaParticipacion(jugador);
     if (jugador.bajaTemporada) return "Baja por tercera sanción en esta categoría";
 
     if (
@@ -1203,7 +1206,7 @@ async function guardarAsistencia() {
         for (const [ids, lista] of [[seleccionLocal,jugadoresLocal],[seleccionVisitante,jugadoresVisitante]]) {
             for (const id of ids) {
                 const j = lista.find(j => j.id === id);
-                if (!j || !puedeJugar(j)) throw new Error((j?.nombre || "Jugador") + ": no está habilitado en esta categoría. Actualiza el pase de lista.");
+                if (!j || !puedeJugar(j)) throw new Error((j?.nombreCompleto || j?.nombre || "Jugador") + ": " + (j ? motivoNoDisponible(j) : "Ya no pertenece a la plantilla") + ". Actualiza el pase de lista.");
             }
         }
         const localIds =

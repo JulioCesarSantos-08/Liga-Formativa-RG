@@ -74,7 +74,8 @@ if (usuario) {
         fecha: formatearFechaPartido,
         hora: formatearHoraPartido,
         sede: obtenerCampoPartido,
-        estado: normalizarEstadoPartido
+        estado: normalizarEstadoPartido,
+        marcador: obtenerMarcador
     }));
 
     await cargarInformacion();

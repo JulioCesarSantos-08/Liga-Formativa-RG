@@ -1,3 +1,4 @@
+import {requierePenales} from "../puntosPartido.js";
 const limpio = valor => String(valor ?? "").trim();
 const clave = valor => limpio(valor).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const orden = ["super bebe", "dientes de leche", "pony", "infantil", "juvenil menor", "juvenil mayor"];
@@ -7,7 +8,25 @@ const temporada = j => limpio(j.temporadaId || j.idTemporada || j.temporada?.id)
 const vuelta = j => clave(j.vuelta || j.fase);
 const textosUnicos = lista => [...new Set(lista.filter(Boolean))];
 
-export function prepararCartel(d, completa) {
+function prepararResultado(d, p) {
+    const estado = clave(p.estado || p.estatus || p.status);
+    if (/^(cancelad[oa]|suspendid[oa]|no jugad[oa])$/.test(estado)) return ["No se jugó"];
+    if (p.devolucionCedula?.activa || p.enRevision === true) return ["Resultado en revisión"];
+    if (p.resueltoPorDefault === true) return [d.marcador(p) || "Resuelto por default"];
+    if (p.partidoDisputado === false) return ["No se jugó"];
+    if (!/^(finalizad[oa]|terminad[oa]|registrad[oa]|jugad[oa])$/.test(estado) &&
+        p.resultadoRegistrado !== true) {
+        return [/^(en vivo|envivo|jugando|curso|en curso)$/.test(estado) ? "En juego" : "Resultado pendiente"];
+    }
+    const marcador = d.marcador(p);
+    if (!marcador || p.resultadoRegistrado === false) return ["Resultado pendiente"];
+    const penalValido = n => /^\d+$/.test(limpio(n));
+    return requierePenales(p) && p.huboPenales === true && penalValido(p.penalesLocal) && penalValido(p.penalesVisitante)
+        ? [marcador, "Penales: " + p.penalesLocal + " - " + p.penalesVisitante]
+        : [marcador];
+}
+
+export function prepararCartel(d, completa, resultados = false) {
     const actual = d.jornadas.find(j => j.id === d.jornadaId);
     if (!actual || !d.categoriaId) return null;
     const numero = d.numero(actual);
@@ -48,6 +67,15 @@ export function prepararCartel(d, completa) {
             ];
         }));
         const filas = partidos.map(p => {
+            if (resultados) {
+                const programacion = prepararResultado(d, p);
+                return {
+                    local: d.equipo(p, "local"),
+                    visita: d.equipo(p, "visitante"),
+                    programacion,
+                    pendiente: /^(No se jugó|Resultado |En juego)/.test(programacion[0])
+                };
+            }
             const fecha = dato(d.fecha(p), "");
             const hora = dato(d.hora(p), "");
             const sede = dato(d.sede(p), "");
@@ -71,9 +99,10 @@ export function prepararCartel(d, completa) {
     const etiquetaTemporada = limpio(actual.temporadaNombre || actual.nombreTemporada || actual.temporada?.nombre || (typeof actual.temporada === "string" ? actual.temporada : ""));
     return {
         nombre,
+        resultados,
         subtitulo: etiquetaTemporada ? (/^temporada\b/i.test(etiquetaTemporada) ? etiquetaTemporada : `Temporada ${etiquetaTemporada}`) : "Infantil y Juvenil Formativa",
         grupos,
-        archivo: `${clave(nombre).replace(/ /g, "-") || "jornada"}-${completa ? "completa" : clave(grupos[0].nombre).replace(/ /g, "-")}.png`
+        archivo: `${clave(nombre).replace(/ /g, "-") || "jornada"}-${resultados ? "resultados" : completa ? "completa" : clave(grupos[0].nombre).replace(/ /g, "-")}.png`
     };
 }
 
@@ -169,7 +198,7 @@ export async function crearPNG(modelo, origenLogo) {
     texto("LIGA MUNICIPAL DE FÚTBOL",centro,62,f(doble?34:22,true),color.verde,true,der-iz-12);
     texto("RÍO GRANDE",centro,99,f(doble?43:30,true),color.verde,true,der-iz-12);
     trazo([[iz,148],[iz+17,132],[der-17,132],[der,148],[der,182],[der-17,198],[iz+17,198],[iz,182]],color.oro,3,true,color.verde);
-    texto(modelo.nombre.toLocaleUpperCase("es-MX"),centro,167,f(doble?56:40,true),"#fff0c9",true,der-iz-40);
+    texto((modelo.resultados ? "Resultados · " + modelo.nombre : modelo.nombre).toLocaleUpperCase("es-MX"),centro,167,f(modelo.resultados?43:doble?56:40,true),"#fff0c9",true,der-iz-40);
     texto(modelo.subtitulo.toLocaleUpperCase("es-MX"),centro,221,f(doble?16:13),color.verde,true,der-iz);
     let y=249;
     for (const fila of filasLayout) {
@@ -182,7 +211,7 @@ export async function crearPNG(modelo, origenLogo) {
             for (const cx of [x+16,x+cw-16]) trazo([[cx,y+14],[cx+5,y+19],[cx,y+24],[cx-5,y+19]],"",1,true,color.claro);
             rect(x,y+38,cw,27,color.claro);
             const xs=[x,x+cols[0],x+cols[0]+cols[1]];
-            ["LOCAL","VISITANTE","PROGRAMACIÓN"].forEach((s,k)=>texto(s,xs[k]+10,y+52,f(13),color.verde));
+            ["LOCAL","VISITANTE",modelo.resultados?"RESULTADO":"PROGRAMACIÓN"].forEach((s,k)=>texto(s,xs[k]+10,y+52,f(13),color.verde));
             let yy=y+65;
             if (!g.filas.length) {
                 texto("Sin partidos registrados",x+11,yy+22,f(15));
@@ -209,7 +238,7 @@ export async function crearPNG(modelo, origenLogo) {
         y+=Math.max(...fila.map(g=>g.h))+espacio;
     }
     trazo([[margen,y],[ancho-margen,y]],color.oro,1);
-    texto("Los horarios y las sedes pendientes se anunciarán posteriormente.",ancho/2,y+19,f(14,false,400),color.verde,true,ancho-2*margen-30);
+    texto(modelo.resultados ? "Los resultados pendientes se publicarán cuando se registren." : "Los horarios y las sedes pendientes se anunciarán posteriormente.",ancho/2,y+19,f(14,false,400),color.verde,true,ancho-2*margen-30);
     return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob ? resolve(blob) : reject(Error("No se pudo crear el PNG.")),"image/png"));
 }
 
@@ -218,7 +247,7 @@ export function instalarCarteles(selector, leer) {
     const estilo = document.createElement("style");
     estilo.textContent = `
 #cartelesJornada{margin:12px 0 18px;color:#133b31}
-#cartelesJornada .acciones-cartel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#cartelesJornada .acciones-cartel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #cartelesJornada button,#vistaCartelJornada button,#vistaCartelJornada a{font:inherit;font-weight:800;padding:10px 12px;border:1px solid #0a4a3c;border-radius:11px;color:#fff;background:#106052;min-height:44px;cursor:pointer}
 #cartelesJornada button:first-child,#vistaCartelJornada button{background:#f7e6b2;color:#133b31;border-color:#b89a54}
 #cartelesJornada button:disabled{opacity:.6;cursor:wait}
@@ -229,14 +258,14 @@ export function instalarCarteles(selector, leer) {
 #vistaCartelJornada .controles-cartel{position:sticky;top:0;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px;background:#fff7e5;border-bottom:1px solid #b48a2d}
 #vistaCartelJornada a{text-decoration:none;display:inline-flex;align-items:center}
 #vistaCartelJornada img{display:block;width:100%;height:auto}
-@media(max-width:360px){#cartelesJornada .acciones-cartel{grid-template-columns:1fr}}
+@media(max-width:560px){#cartelesJornada .acciones-cartel{grid-template-columns:1fr}}
 `;
     document.head.append(estilo);
     const area = document.createElement("section");
     area.id = "cartelesJornada";
     area.setAttribute("aria-label","Imágenes de la jornada");
     area.hidden = true;
-    area.innerHTML = '<div class="acciones-cartel"><button type="button">Imagen de esta categoría</button><button type="button">Imagen de toda la jornada</button></div><p role="status" aria-live="polite"></p>';
+    area.innerHTML = '<div class="acciones-cartel"><button type="button">Imagen de esta categoría</button><button type="button">Imagen de toda la jornada</button><button type="button">Resultados de toda la jornada</button></div><p role="status" aria-live="polite"></p>';
     selector.insertAdjacentElement("afterend",area);
 
     const dialogo = document.createElement("dialog");
@@ -272,7 +301,7 @@ export function instalarCarteles(selector, leer) {
     botones.forEach((b,i)=>b.addEventListener("click",async()=>{
         if (ocupado) return;
         const d = leer();
-        const modelo = prepararCartel(d,i===1);
+        const modelo = prepararCartel(d,i!==0,i===2);
         if (!modelo) {estado.textContent="Aún no hay partidos ni avisos para generar esta imagen.";return;}
         ocupado = true;
         refrescar();
@@ -287,7 +316,7 @@ export function instalarCarteles(selector, leer) {
             limpiar();
             url = URL.createObjectURL(blob);
             img.src = url;
-            img.alt = i===1 ? `Cartel de ${modelo.nombre} completa` : `Cartel de ${modelo.nombre}, ${modelo.grupos[0].nombre}`;
+            img.alt = i===2 ? `Resultados de ${modelo.nombre}, todas las categorías` : i===1 ? `Cartel de ${modelo.nombre} completa` : `Cartel de ${modelo.nombre}, ${modelo.grupos[0].nombre}`;
             descargar.href = url;
             descargar.download = modelo.archivo;
             anterior = b;

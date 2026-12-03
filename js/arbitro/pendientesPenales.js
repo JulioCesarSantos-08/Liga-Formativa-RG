@@ -10,7 +10,7 @@ if (usuario?.uid) iniciar(usuario.uid);
 function iniciar(uid) {
     const enlace=document.createElement("link");enlace.rel="stylesheet";
     enlace.href=new URL("../../css/pendientesPenales.css",import.meta.url).href;document.head.append(enlace);
-    const panel=document.createElement("section");panel.className="pp-panel";panel.setAttribute("aria-label","Penales pendientes de completar");
+    const panel=document.createElement("section");panel.className="pp-panel";panel.setAttribute("aria-label","Empates con penales pendientes");
     const bienvenida=document.querySelector(".bienvenida");
     if(bienvenida) bienvenida.after(panel);else (document.querySelector("main") || document.body).prepend(panel);
     let cuenta=null,config=null,clave="",general=false,generacion=0,cancelaciones=[];
@@ -18,18 +18,18 @@ function iniciar(uid) {
     const elemento=(tag,texto)=>{const n=document.createElement(tag);n.textContent=texto;return n;};
     function pintar() {
         panel.replaceChildren();
-        panel.append(elemento("h2","Penales pendientes de completar"));
+        panel.append(elemento("h2","Empates con penales pendientes"));
         const estados=[...controles.values(),...fuentes.values(),...[...individuales.values()].map(x=>x.estado)];
         const verificando=!clave || estados.some(e=>!e.listo || e.cache || e.error);
         if(auth.currentUser?.uid!==uid || cuenta?.activo===false || (cuenta && cuenta.rol!=="admin" && !usuarioTieneRol(cuenta,"arbitro"))) {
             panel.append(elemento("p","Tu cuenta no tiene acceso a estas correcciones."));return;
         }
-        panel.append(elemento("p",general?"Todas las categorías y todos los árbitros. Completar los penales conserva el resultado oficial del partido.":"Completa la serie de penales de las cédulas que tienes asignadas. El marcador del partido ya registrado se conserva."));
+        panel.append(elemento("p",general?"Todas las categorías y todos los árbitros. Solo aparecen partidos empatados. Completar los penales conserva el marcador del partido.":"Completa los penales de tus cédulas con marcador empatado. El marcador del partido ya registrado se conserva."));
         const lista=[...cedulas].flatMap(([id,c])=>{
             const p=partidos.get(id);
             return p && (general || arbitroCedula(p,c)===uid) && pendientePenales(p,c) ? [{p:{...p,id},c}]:[];
         }).sort((a,b)=>String(a.p.fecha || "").localeCompare(String(b.p.fecha || "")) || a.p.id.localeCompare(b.p.id));
-        const estado=elemento("p",verificando?"Verificando pendientes con el servidor… Si no termina, revisa tu conexión o los permisos de lectura.":`${lista.length} partido(s) con penales pendientes.`);
+        const estado=elemento("p",verificando?"Verificando pendientes con el servidor… Si no termina, revisa tu conexión o los permisos de lectura.":`${lista.length} empate(s) con penales pendientes.`);
         estado.setAttribute("role","status");panel.append(estado);
         if(!lista.length && !verificando) panel.append(elemento("p","No tienes series de penales pendientes de completar."));
         for(const {p,c} of lista) {

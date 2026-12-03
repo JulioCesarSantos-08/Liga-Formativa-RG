@@ -1,8 +1,9 @@
 import {usuarioTieneRol} from "./permisosUsuario.js";
-import {repartoPuntos} from "./puntosPartido.js";
+import {repartoPuntos,requierePenales} from "./puntosPartido.js";
 import {esCedulaOficial} from "./cedulasRevisionReglas.js";
 
 export function pendientePenales(partido,cedula) {
+    if (!requierePenales(partido) || !requierePenales(cedula)) return false;
     if (!esCedulaOficial(cedula) || partido.resueltoPorDefault === true || cedula.resueltoPorDefault === true || partido.partidoDisputado === false || cedula.partidoDisputado === false || partido.devolucionCedula?.activa || cedula.devolucionCedula?.activa || ["cancelado","cancelada","suspendido","suspendida"].includes(String(partido.estado || "").toLowerCase())) return false;
     return repartoPuntos(partido).pendiente || repartoPuntos(cedula).pendiente || Number(partido.penalesLocal) !== Number(cedula.penalesLocal) || Number(partido.penalesVisitante) !== Number(cedula.penalesVisitante);
 }

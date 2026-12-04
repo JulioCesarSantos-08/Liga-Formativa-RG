@@ -26,6 +26,7 @@ export function buscarDorsalDuplicado(jugadores, jugador, valor) {
     }
 
     return jugadores.find(otro => {
+        if (otro.activo === false) return false;
         if (jugador.id && otro.id === jugador.id) return false;
         if (otro.equipoId !== jugador.equipoId) return false;
 

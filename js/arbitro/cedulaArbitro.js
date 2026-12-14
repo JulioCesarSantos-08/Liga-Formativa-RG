@@ -369,6 +369,9 @@ let jugadoresLocal = [];
 let jugadoresVisitante = [];
 
 let eventosGoles = [];
+const ag=document.getElementById("esAutogol");
+const aFavor=e=>e.autogol ? (e.equipo==="local"?"visitante":"local") : e.equipo;
+ag.addEventListener("change",actualizarCapturaGoles);
 let eventosAmarillas = [];
 let eventosRojas = [];
 
@@ -1587,8 +1590,9 @@ async function cargarCedulaExistente() {
         Array.isArray(
             datos.goles
         )
-            ? datos.goles
+            ? datos.goles.slice()
             : [];
+    eventosGoles.push(...(datos.autogoles || []).map(e=>({...e,autogol:true})));
 
 
     eventosAmarillas =
@@ -1738,6 +1742,7 @@ function abrirModalEvento(
     tipoEventoActual =
         tipo;
     document.getElementById("eventoPartidosSuspension").value = "1";
+    ag.checked=false;
     eventoCantidadGoles.value = "1";
 
 
@@ -1906,7 +1911,7 @@ function actualizarCapturaGoles() {
     grupoMinuto.classList.toggle("oculto", varios);
     eventoMinuto.disabled = varios;
     if (esGol) {
-        btnGuardarEvento.textContent = varios ? "Agregar " + cantidad + " goles" : "Agregar gol";
+        btnGuardarEvento.textContent = ag.checked ? "Agregar autogol" : varios ? "Agregar " + cantidad + " goles" : "Agregar gol";
     }
 }
 
@@ -1974,7 +1979,9 @@ function guardarEventoTemporal() {
         return;
     }
 
-    if (esGol && eventosGoles.filter(gol => gol.equipo === equipo).length + cantidad > 99) {
+    const autogol=esGol && ag.checked;
+    if(autogol && cantidad!==1)return mostrarToast("error","Autogol","Registra un autogol a la vez.");
+    if (esGol && eventosGoles.filter(gol => aFavor(gol) === aFavor({equipo,autogol})).length + cantidad > 99) {
         mostrarToast("error", "Máximo del marcador", "El equipo no puede registrar más de 99 goles en el partido.");
         return;
     }
@@ -2029,6 +2036,7 @@ function guardarEventoTemporal() {
         tipoEventoActual === "gol"
     ) {
 
+        if(autogol)evento.autogol=true;
         eventosGoles.push(evento);
         for (let i = 1; i < cantidad; i++) {
             eventosGoles.push({ ...evento, id: crearIdTemporal() });
@@ -2179,6 +2187,7 @@ function renderizarEventos(
             let detalle =
                 evento.equipoNombre ||
                 "Equipo";
+            if(evento.autogol) detalle="AUTOGOL de "+detalle+" a favor de "+(partido[aFavor(evento)+"Nombre"] || aFavor(evento));
             if (tipo === "roja") detalle += ` · ${evento.partidosSuspension ?? 1} partido(s) de suspensión`;
 
 
@@ -2573,16 +2582,14 @@ function validarCedula() {
     const golesEventosLocal =
         eventosGoles.filter(
             evento =>
-                evento.equipo ===
-                "local"
+                aFavor(evento) === "local"
         ).length;
 
 
     const golesEventosVisitante =
         eventosGoles.filter(
             evento =>
-                evento.equipo ===
-                "visitante"
+                aFavor(evento) === "visitante"
         ).length;
 
 
@@ -3114,8 +3121,8 @@ function construirDatosCedula(
                 : null,
 
 
-        goles:
-            eventosGoles,
+        goles: eventosGoles.filter(e=>!e.autogol),
+        autogoles: eventosGoles.filter(e=>e.autogol),
 
         amarillas:
             eventosAmarillas,

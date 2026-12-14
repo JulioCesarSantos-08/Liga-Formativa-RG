@@ -63,7 +63,7 @@ function listaPlantilla(lado) {
     }));
 }
 function eventos(campo) {
-    return tabla(["Minuto","Equipo","Dorsal","Jugador","Detalle"],(cedula[campo] || []).map(e=>[e.minuto,e.equipoNombre || (e.equipo==="local"?partido.localNombre:partido.visitanteNombre),e.numero ?? jugadores.get(e.jugadorId)?.numero,nombre(e.jugadorId,e.jugadorNombre),[e.tipoRoja,campo === "rojas" ? `${e.partidosSuspension ?? 1} partido(s) de suspensión` : "",e.motivo].filter(Boolean).join(" · ") || "—"]));
+    return tabla(["Minuto","Equipo","Dorsal","Jugador","Detalle"],(cedula[campo] || []).map(e=>[e.minuto,e.equipoNombre || (e.equipo==="local"?partido.localNombre:partido.visitanteNombre),e.numero ?? jugadores.get(e.jugadorId)?.numero,nombre(e.jugadorId,e.jugadorNombre),[campo==="autogoles"?"A favor de "+(e.equipo==="local"?partido.visitanteNombre || "visitante":partido.localNombre || "local"):"",e.tipoRoja,campo === "rojas" ? `${e.partidosSuspension ?? 1} partido(s) de suspensión` : "",e.motivo].filter(Boolean).join(" · ") || "—"]));
 }
 function renderizar() {
     const c=cedula,p=partido,oficial=esCedulaOficial(c),devuelta=c.devolucionCedula?.activa;
@@ -81,6 +81,7 @@ function renderizar() {
     html+=tarjeta("Asistencia y alineación · "+local,listaPlantilla("local"));
     html+=tarjeta("Asistencia y alineación · "+visitante,listaPlantilla("visitante"));
     html+=tarjeta("Configuración de alineaciones",datos([["Jugadores en cancha",c.alineaciones?.jugadoresEnCancha],["Base de la categoría",c.alineaciones?.jugadoresEnCanchaBase],["Acuerdo Súper Bebé",c.alineaciones?.acuerdoSuperBebe?"Registrado":"Sin acuerdo adicional"]]));
+    if(c.autogoles?.length)html+=tarjeta("Autogoles",eventos("autogoles"));
     html+=tarjeta("Goles · "+(c.goles || []).length,eventos("goles"));
     html+=tarjeta("Tarjetas amarillas · "+(c.amarillas || []).length,eventos("amarillas"));
     html+=tarjeta("Tarjetas rojas · "+(c.rojas || []).length,eventos("rojas"));

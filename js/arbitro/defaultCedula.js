@@ -47,7 +47,7 @@ export async function resolverDefault(
             }
 
             const tieneEventos = [
-                "goles",
+                "autogoles","goles",
                 "amarillas",
                 "rojas",
                 "cambios"
@@ -105,7 +105,7 @@ export async function resolverDefault(
             Object.assign(cedula, resultado, {
                 partidoId: partidoEsperado.id,
                 estado: "registrada",
-                goles: [],
+                goles: [],autogoles: [],
                 amarillas: [],
                 rojas: [],
                 cambios: [],

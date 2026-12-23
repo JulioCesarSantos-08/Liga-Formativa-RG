@@ -4,7 +4,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
 
 import { db } from "../firebase.js";
-import { esCoordinador, cambiosSolicitud } from "./coordinacionReglas.js";
+import { esCoordinador, cambiosSolicitud, cedulaVencida, inicioPartido } from "./coordinacionReglas.js";
 import { enviarCambio } from "./coordinacionDatos.js";
 import { iniciarMejoras } from "./coordinacionMejoras.js";
 let mejoras = null;
@@ -129,7 +129,7 @@ async function cargarDatos() {
         const resultados = await Promise.all([
             getDocs(collection(db, "partidos")),
             consultarArbitrosDobleRol(),
-            getDocs(collection(db, "cedulas")),
+            getDocs(query(collection(db, "cedulas"), where("estado", "in", ["registrada", "enviada"]))),
             getDocs(collection(db, "solicitudesCambioArbitro"))
         ]);
 
@@ -151,11 +151,14 @@ async function cargarDatos() {
             )
         );
 
-        oficiales = new Set(
-            convertir(resultados[2])
+        oficiales = new Set([
+            ...convertir(resultados[2])
                 .filter(esOficial)
-                .flatMap(c => [c.id, c.partidoId].filter(Boolean))
-        );
+                .flatMap(c => [c.id, c.partidoId].filter(Boolean)),
+            ...partidos
+                .filter(p => p.resultadoRegistrado === true)
+                .map(p => p.id)
+        ]);
 
         solicitudes = convertir(resultados[3]).sort((a, b) =>
             (b.creadoEn?.toMillis?.() || 0) -
@@ -176,7 +179,7 @@ async function cargarDatos() {
 
         if (mejoras?.permitido() === false) throw new Error("Tu acceso a la coordinación cambió.");
         renderizar();
-        mejoras?.actualizar(arbitros);
+        mejoras?.actualizar(arbitros, partidos, oficiales);
 
         $("estadoCarga").classList.add("oculto");
         $("contenidoJefeArbitros").classList.remove("oculto");
@@ -435,17 +438,30 @@ function cargarPropuestos() {
     $("campoPropuesto").value = partido?.campo || "";
 }
 
+function partidosPrioritarios() {
+    const ahora = Date.now();
+    const limite = ahora + 8 * 24 * 60 * 60 * 1000;
+    const inicioVentana = ahora - 2 * 60 * 60 * 1000;
+
+    return partidos.filter(partido => {
+        if (["cancelado", "suspendido", "aplazado", "pospuesto"].includes(partido.estado)) return false;
+        if (cedulaVencida(partido, oficiales, ahora)) return true;
+        if (cerrado(partido)) return false;
+        const inicio = inicioPartido(partido);
+        return Number.isFinite(inicio) && inicio >= inicioVentana && inicio <= limite;
+    });
+}
+
 function renderizarPartidos() {
     const busqueda = $("buscarPartidos")
         .value.trim().toLocaleLowerCase("es");
 
-    const lista = partidos.filter(p =>
-        [
-            p.localNombre,
-            p.visitanteNombre,
-            p.categoriaNombre,
-            p.arbitroNombre
-        ].join(" ").toLocaleLowerCase("es").includes(busqueda)
+    const base = $("filtroVistaPartidos").value === "todos"
+        ? partidos
+        : partidosPrioritarios();
+    const lista = base.filter(p =>
+        [p.localNombre, p.visitanteNombre, p.categoriaNombre, p.arbitroNombre]
+            .join(" ").toLocaleLowerCase("es").includes(busqueda)
     );
 
     $("listaPartidos").replaceChildren();
@@ -457,6 +473,7 @@ function renderizarPartidos() {
     lista.forEach(partido => {
         const tarjeta = document.createElement("article");
         tarjeta.className = "tarjeta";
+        if (cedulaVencida(partido, oficiales)) tarjeta.classList.add("ja-pendiente");
 
         texto(
             tarjeta,
@@ -526,6 +543,7 @@ async function iniciar() {
         $("btnCerrarSesion").addEventListener("click", cerrarSesion);
         $("btnActualizar").addEventListener("click", cargarDatos);
         $("buscarPartidos").addEventListener("input", renderizarPartidos);
+        $("filtroVistaPartidos").addEventListener("change", renderizarPartidos);
         $("partidoSolicitud").addEventListener("change", cargarPropuestos);
         $("categoriaSolicitud").addEventListener("change", () => cargarFiltrosSolicitud(true));
         $("jornadaSolicitud").addEventListener("change", filtrarPartidosSolicitud);

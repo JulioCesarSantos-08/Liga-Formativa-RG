@@ -1,6 +1,6 @@
-import {onSnapshot,doc,collection} from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
+import {onSnapshot,doc} from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
 import {db} from "../firebase.js";
-import {arbitroActivo,esCoordinador,disponibleDesde,cedulaVencida,esOficial,inicioPartido} from "./coordinacionReglas.js";
+import {arbitroActivo,esCoordinador,disponibleDesde,cedulaVencida,inicioPartido} from "./coordinacionReglas.js";
 import {cambiarAuxiliar} from "./coordinacionDatos.js";
 
 export function iniciarMejoras({uid,revocar,recargar}) {
@@ -108,13 +108,11 @@ export function iniciarMejoras({uid,revocar,recargar}) {
         }
         cargarOpciones();permiso();
     },falloPermiso));
-    const falloSeguimiento=()=>{falloDatos=true;pintarAlertas();};
-    cancelar.push(onSnapshot(collection(db,"partidos"),s=>{partidos=s.docs.map(d=>({...d.data(),id:d.id}));datosPartidos=true;pintarAlertas();},falloSeguimiento));
-    cancelar.push(onSnapshot(collection(db,"cedulas"),s=>{oficiales=new Set(s.docs.filter(d=>esOficial(d.data())).flatMap(d=>[d.id,d.data().partidoId].filter(Boolean)));datosCedulas=true;pintarAlertas();},falloSeguimiento));
+
     const timer=setInterval(()=>{pintarAuxiliar();pintarAlertas();},30000);
     const visible=()=>{if(!document.hidden){pintarAuxiliar();pintarAlertas();}};
     document.addEventListener("visibilitychange",visible);
     window.addEventListener("pagehide",()=>{cancelar.forEach(fn=>fn());cancelarTitular();clearInterval(timer);document.removeEventListener("visibilitychange",visible);limpiarAlerta();},{once:true});
     window.addEventListener("pageshow",e=>{if(e.persisted)location.reload();});
-    return {permitido(){return config && cuenta && (cuenta.rol==="admin" || config.jefeArbitrosId===uid || titular!==null) ? autorizado : null;},actualizar(lista){arbitros=lista;cargarOpciones();pintarAuxiliar();}};
+    return {permitido(){return config && cuenta && (cuenta.rol==="admin" || config.jefeArbitrosId===uid || titular!==null) ? autorizado : null;},actualizar(lista,listaPartidos=[],oficialesActuales=new Set()){arbitros=lista;partidos=listaPartidos;oficiales=oficialesActuales;datosPartidos=true;datosCedulas=true;falloDatos=false;cargarOpciones();pintarAuxiliar();pintarAlertas();}};
 }

@@ -4,7 +4,9 @@ import { exigirDocumentacionArbitro } from "./documentacionArbitro.js";
 
 import {
     collection,
-    getDocs
+    getDocs,
+    query,
+    where
 } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
 
 import {
@@ -77,7 +79,8 @@ let cedulas = [];
 
 let partidoSeleccionado = null;
 
-let filtroActual = "todos";
+let filtroActual = "pendientes";
+let alertasCargadas = false;
 
 let toastTimer = null;
 
@@ -262,34 +265,45 @@ async function cargarDatos() {
 
     try {
 
-        const [
-            snapshotPartidos,
-            snapshotEquipos,
-            snapshotCedulas
-        ] = await Promise.all([
+        const esAdmin = usuarioActual.rol === "admin";
+        const idsArbitro = [...new Set([
+            usuarioActual.firebaseUser?.uid,
+            usuarioActual.uid,
+            usuarioActual.id
+        ].filter(Boolean))];
+        const referenciaPartidos = collection(db, "partidos");
+        const consultasPartidos = esAdmin
+            ? [getDocs(referenciaPartidos)]
+            : idsArbitro.map(id => getDocs(query(
+                referenciaPartidos,
+                where("arbitroId", "==", id)
+            )));
 
-            getDocs(
-                collection(
-                    db,
-                    "partidos"
-                )
-            ),
-
-            getDocs(
-                collection(
-                    db,
-                    "equipos"
-                )
-            ),
-
-            getDocs(
-                collection(
-                    db,
-                    "cedulas"
-                )
-            )
-
+        const [snapshotsPartidos, snapshotEquipos] = await Promise.all([
+            Promise.all(consultasPartidos),
+            getDocs(collection(db, "equipos"))
         ]);
+
+        const partidosUnicos = new Map();
+        for (const snapshot of snapshotsPartidos) {
+            for (const documento of snapshot.docs) {
+                partidosUnicos.set(documento.id, {
+                    id: documento.id,
+                    ...documento.data()
+                });
+            }
+        }
+        const todosLosPartidos = [...partidosUnicos.values()];
+
+        const grupos = [];
+        for (let i = 0; i < todosLosPartidos.length; i += 30) {
+            grupos.push(todosLosPartidos.slice(i, i + 30).map(partido => partido.id));
+        }
+        const snapshotsCedulas = await Promise.all(grupos.map(ids => getDocs(query(
+            collection(db, "cedulas"),
+            where("partidoId", "in", ids)
+        ))));
+        const documentosCedula = snapshotsCedulas.flatMap(snapshot => snapshot.docs);
 
 
         equipos =
@@ -301,53 +315,15 @@ async function cargarDatos() {
             );
 
 
-        cedulas =
-            snapshotCedulas.docs.map(
-                documento => ({
-                    id: documento.id,
-                    ...documento.data()
-                })
-            );
+        cedulas = documentosCedula.map(documento => ({
+            id: documento.id,
+            ...documento.data()
+        }));
 
+        partidos = todosLosPartidos.sort(ordenarPartidos);
 
-        const todosLosPartidos =
-            snapshotPartidos.docs.map(
-                documento => ({
-                    id: documento.id,
-                    ...documento.data()
-                })
-            );
-
-
-        partidos =
-            todosLosPartidos
-                .filter(
-                    partido => {
-
-                        if (
-                            usuarioActual.rol === "admin"
-                        ) {
-
-                            return true;
-
-                        }
-
-
-                        return (
-                            partido.arbitroId ===
-                            usuarioActual.uid ||
-                            partido.arbitroId ===
-                            usuarioActual.id
-                        );
-
-                    }
-                )
-                .sort(
-                    ordenarPartidos
-                );
-
-
-        alertasProgramacion.cargar(partidos);
+        filtroPartidos.value = filtroActual;
+        alertasCargadas = false;
 
         actualizarResumen();
 
@@ -441,6 +417,15 @@ function actualizarResumen() {
 
 
 function aplicarFiltro() {
+
+    sincronizarNavegacion();
+    const necesitaAlertas = filtroActual !== "registrados";
+    if (necesitaAlertas !== alertasCargadas) {
+        alertasProgramacion.cargar(necesitaAlertas
+            ? partidos.filter(partido => !tieneCedula(partido))
+            : []);
+        alertasCargadas = necesitaAlertas;
+    }
 
     const filtrados =
         partidos.filter(
@@ -778,7 +763,9 @@ function renderizarPartidos(lista) {
             );
 
 
-            card.insertBefore(alertasProgramacion.crearAviso(partido), card.querySelector(".btn-ver-partido"));
+            if (!cedulaRegistrada) {
+                card.insertBefore(alertasProgramacion.crearAviso(partido), card.querySelector(".btn-ver-partido"));
+            }
 
             listaPartidos.appendChild(
                 card

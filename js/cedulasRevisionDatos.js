@@ -54,8 +54,8 @@ export async function guardarRevisionCedula(partidoId,resolver,opciones={}) {
                 validarResultadoCedula(cedula,partido);
                 if (!datos.partido?.resultadoRegistrado) throw new Error("Falta el resultado oficial del partido.");
                 if (cedula.resueltoPorDefault!==true) {
-                    cedula={...cedula,resueltoPorDefault:false,tipoResultado:"normal",partidoDisputado:true,ganadorId:null,perdedorId:null,motivoDefault:"",resueltoPorUid:null,resueltoPorNombre:"",resueltoEn:null};
-                    datos.partido={...datos.partido,resueltoPorDefault:false,tipoResultado:"normal",partidoDisputado:true,ganadorId:null,perdedorId:null,motivoDefault:"",resueltoPorUid:null,resueltoPorNombre:"",resueltoEn:null};
+                    cedula={...cedula,resueltoPorDefault:false,dobleDefault:false,tipoResultado:"normal",partidoDisputado:true,ganadorId:null,perdedorId:null,motivoDefault:"",resueltoPorUid:null,resueltoPorNombre:"",resueltoEn:null};
+                    datos.partido={...datos.partido,resueltoPorDefault:false,dobleDefault:false,tipoResultado:"normal",partidoDisputado:true,ganadorId:null,perdedorId:null,motivoDefault:"",resueltoPorUid:null,resueltoPorNombre:"",resueltoEn:null};
                 }
                 if (anterior.devolucionCedula) {
                     cedula.devolucionCedula={...anterior.devolucionCedula,activa:false,corregidaEn:fecha,corregidaPor:uid};

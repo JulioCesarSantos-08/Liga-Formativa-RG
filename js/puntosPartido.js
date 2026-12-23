@@ -7,6 +7,7 @@ export function requierePenales(partido) {
     return partido.resueltoPorDefault !== true && partido.partidoDisputado !== false && a !== null && b !== null && a === b;
 }
 export function repartoPuntos(partido) {
+    if (partido.resueltoPorDefault === true && (partido.tipoResultado === "doble_default" || partido.dobleDefault === true)) return {local:0,visitante:0,pendiente:false};
     const gl = leerPenales(partido.golesLocal), gv = leerPenales(partido.golesVisitante);
     if (gl === null || gv === null) return {local:0,visitante:0,pendiente:true};
     if (partido.resueltoPorDefault === true) return {local:partido.ganadorId === partido.localId ? 3 : 0,visitante:partido.ganadorId === partido.visitanteId ? 3 : 0,pendiente:false};

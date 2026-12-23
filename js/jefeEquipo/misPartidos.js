@@ -1,4 +1,4 @@
-import { ladoGanadorDefault } from "../resultadosDefault.js";
+import { ladoGanadorDefault, esDobleDefault } from "../resultadosDefault.js";
 import {
     collection,
     getDocs,
@@ -489,6 +489,7 @@ function calcularEstadisticasEquipo() {
                     partido.localId === equipoActual.id;
 
 
+                if (esDobleDefault(partido)) { pj++; pp++; return; }
                 const ganadorDefault = ladoGanadorDefault(partido);
                 if (ganadorDefault) {
                     pj++;
@@ -996,6 +997,7 @@ function cerrarModal() {
 function obtenerResultado(
     partido
 ) {
+    if (esDobleDefault(partido)) return "Doble default · derrota";
     if (ladoGanadorDefault(partido)) {
         return partido.ganadorId === equipoActual.id ? "Victoria por default" : "Derrota por default";
     }

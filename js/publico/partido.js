@@ -710,7 +710,7 @@ function renderizarMarcador(
     const textoDefault = textoResultadoDefault(partido);
     if (textoDefault) {
         textoMarcador.textContent = textoDefault;
-        resultadoPartido.textContent = "DEFAULT";
+        resultadoPartido.textContent = partido.tipoResultado === "doble_default" || partido.dobleDefault === true ? "DOBLE DEFAULT" : "DEFAULT";
         return;
     }
 

@@ -15,7 +15,13 @@ export function ladoGanadorDefault(partido) {
     return null;
 }
 
+export function esDobleDefault(partido) {
+    return partido?.resueltoPorDefault === true &&
+        (partido.tipoResultado === "doble_default" || partido.dobleDefault === true);
+}
+
 export function textoResultadoDefault(partido) {
+    if (esDobleDefault(partido)) return "Doble default · ambos equipos pierden";
     const lado = ladoGanadorDefault(partido);
 
     if (!lado) return "";
@@ -27,6 +33,13 @@ export function textoResultadoDefault(partido) {
 }
 
 export function sumarDefaultTabla(partido, local, visitante) {
+    if (esDobleDefault(partido)) {
+        local.pj += 1;
+        visitante.pj += 1;
+        local.pp += 1;
+        visitante.pp += 1;
+        return true;
+    }
     const lado = ladoGanadorDefault(partido);
 
     if (!lado) return false;
@@ -74,14 +87,15 @@ export function construirResultadoDefault(
     nombre,
     fecha
 ) {
+    const doble = lado === "doble";
     if (
-        !["local", "visitante"].includes(lado) ||
+        (!doble && !["local", "visitante"].includes(lado)) ||
         !partido.localId ||
         !partido.visitanteId ||
         partido.localId === partido.visitanteId
     ) {
         throw new Error(
-            "Selecciona cuál de los dos equipos recibe la victoria."
+            "Selecciona un ganador o indica que es doble default."
         );
     }
 
@@ -95,12 +109,11 @@ export function construirResultadoDefault(
 
     return {
         resueltoPorDefault: true,
-        tipoResultado: "default",
+        tipoResultado: doble ? "doble_default" : "default",
+        dobleDefault: doble,
         partidoDisputado: false,
-        ganadorId: partido[lado + "Id"],
-        perdedorId: partido[
-            (lado === "local" ? "visitante" : "local") + "Id"
-        ],
+        ganadorId: doble ? null : partido[lado + "Id"],
+        perdedorId: doble ? null : partido[(lado === "local" ? "visitante" : "local") + "Id"],
         motivoDefault: razon,
         resueltoPorUid: uid,
         resueltoPorNombre: nombre,

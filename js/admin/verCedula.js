@@ -6,6 +6,7 @@ import {protegerPagina} from "../roles.js";
 import {devolverCedula} from "../cedulasRevisionDatos.js";
 import {esCedulaOficial,idsEventos,revisionCedula} from "../cedulasRevisionReglas.js";
 import {resolverDefault} from "../arbitro/defaultCedula.js";
+import {esDobleDefault} from "../resultadosDefault.js";
 const $=id=>document.getElementById(id);
 const escapar=x=>String(x ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const texto=x=>x===null || x===undefined || x===""?"Sin registrar":x;
@@ -69,7 +70,7 @@ function renderizar() {
     const c=cedula,p=partido,oficial=esCedulaOficial(c),devuelta=c.devolucionCedula?.activa;
     const estado=devuelta?"Devuelta para corrección":oficial?"Registrada":c.estado==="borrador"?"Borrador":"Pendiente";
     const local=p.localNombre || c.localNombre || "Local",visitante=p.visitanteNombre || c.visitanteNombre || "Visitante";
-    const marcador=c.resueltoPorDefault?"Resolución por default":`${c.golesLocal ?? "—"} – ${c.golesVisitante ?? "—"}`;
+    const marcador=c.resueltoPorDefault?(esDobleDefault(c)?"Doble default":"Resolución por default"):`${c.golesLocal ?? "—"} – ${c.golesVisitante ?? "—"}`;
     let html=`<section class="cr-hero"><p>${escapar(p.categoriaNombre || c.categoriaNombre)} · ${escapar(p.jornadaNombre || c.jornadaNombre)}</p><h1>${escapar(local)} vs ${escapar(visitante)}</h1><div class="cr-marcador">${escapar(marcador)}</div><p>${escapar(estado)}${oficial?" · Resultado oficial":" · Sin efecto oficial"}</p></section>`;
     if(devuelta) html+=`<section class="cr-aviso"><h2>Motivo de la devolución</h2><p>${escapar(c.devolucionCedula.motivo)}</p><p>${escapar(c.devolucionCedula.porNombre)} · ${escapar(momento(c.devolucionCedula.en))}</p><p>El árbitro conserva lo capturado y puede corregirlo y reenviarlo.</p></section>`;
     html+=tarjeta("Datos del encuentro",datos([["Fecha",p.fecha],["Hora · Oaxaca",p.hora],["Campo",p.campo],["Árbitro asignado",p.arbitroNombre || c.arbitroNombre],["Asistente 1",c.arbitroAsistente1],["Asistente 2",c.arbitroAsistente2],["Inicio del primer tiempo",c.inicioPrimerTiempo],["Fin del primer tiempo",c.finPrimerTiempo],["Inicio del segundo tiempo",c.inicioSegundoTiempo],["Fin del segundo tiempo",c.finSegundoTiempo],["Tanda de penales",requierePenales(c) ? (c.huboPenales?`${c.penalesLocal ?? "—"} – ${c.penalesVisitante ?? "—"}`:"Pendientes") : "No aplica: partido sin empate"]]));
@@ -77,7 +78,7 @@ function renderizar() {
         const puntos = repartoPuntos(c);
         html+=tarjeta("Reparto de puntos",datos([[local,puntos.local],[visitante,puntos.visitante],["Penales",!requierePenales(c) ? "No aplican: victoria de 3 puntos" : puntos.pendiente ? "Punto pendiente: usa Corregir penales para registrar al ganador" : "Punto de penales asignado"]]));
     }
-    if(c.resueltoPorDefault) html+=tarjeta("Resolución por default",datos([["Ganador",c.ganadorId===p.localId?local:visitante],["Motivo",c.motivoDefault],["Resuelta por",c.resueltoPorNombre],["Fecha de resolución",momento(c.resueltoEn)]]));
+    if(c.resueltoPorDefault) html+=tarjeta(esDobleDefault(c)?"Doble default":"Resolución por default",datos([["Resultado",esDobleDefault(c)?"Ambos equipos registran una derrota; 0 puntos y 0 goles":"Ganador: "+(c.ganadorId===p.localId?local:visitante)],["Motivo",c.motivoDefault],["Resuelta por",c.resueltoPorNombre],["Fecha de resolución",momento(c.resueltoEn)]]));
     html+=tarjeta("Asistencia y alineación · "+local,listaPlantilla("local"));
     html+=tarjeta("Asistencia y alineación · "+visitante,listaPlantilla("visitante"));
     html+=tarjeta("Configuración de alineaciones",datos([["Jugadores en cancha",c.alineaciones?.jugadoresEnCancha],["Base de la categoría",c.alineaciones?.jugadoresEnCanchaBase],["Acuerdo Súper Bebé",c.alineaciones?.acuerdoSuperBebe?"Registrado":"Sin acuerdo adicional"]]));
@@ -118,7 +119,7 @@ function abrir(modo) {
     $("crConfirmar").textContent=modo==="default"?"Guardar resolución":"Confirmar devolución";
     document.querySelector('label[for="crMotivo"]').textContent=modo==="default"?"Motivo de la edición (obligatorio)":"Motivo de la devolución (obligatorio)";
     $("crMotivoDefault").value=cedula.motivoDefault || "";$("crMotivoDefault").required=modo==="default";
-    $("crGanador").value=cedula.ganadorId===partido.visitanteId?"visitante":"local";
+    $("crGanador").value=esDobleDefault(cedula)?"doble":cedula.ganadorId===partido.visitanteId?"visitante":"local";
     $("crDialogo").showModal();$("crMotivo").focus();
 }
 async function enviar(evento) {

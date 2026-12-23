@@ -1,7 +1,7 @@
 import { aplicarClasificacionEquipos, compararClasificacionEquipos } from "./estadisticasEquipos.js";
 import { getDocsFromServer } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-firestore.js";
 import { cargarEstadisticasJugadores, conEstadisticasJugador } from "./estadisticasJugadores.js";
-import { ladoGanadorDefault } from "../resultadosDefault.js";
+import { ladoGanadorDefault, esDobleDefault } from "../resultadosDefault.js";
 import {
     collection,
     doc,
@@ -1070,6 +1070,7 @@ function obtenerResultadoEquipo(
     golesVisitante
 ) {
 
+    if (esDobleDefault(partido)) return { tipo: "doble default · derrota", clase: "" };
     const ladoDefault = ladoGanadorDefault(partido);
     if (ladoDefault) {
         return partido.ganadorId === equipo.id

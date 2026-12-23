@@ -1,5 +1,5 @@
 import { instalarCarteles } from "./jornadaImagen.js";
-import { ladoGanadorDefault } from "../resultadosDefault.js";
+import { ladoGanadorDefault, esDobleDefault } from "../resultadosDefault.js";
 import {
     collection,
     getDocs
@@ -1732,6 +1732,7 @@ function obtenerTextoEstado(
 function obtenerMarcador(
     partido
 ) {
+    if (esDobleDefault(partido)) return "Doble default";
     const lado = ladoGanadorDefault(partido);
     if (lado) return "Default: ganó " + (lado === "local" ? "local" : "visitante");
 

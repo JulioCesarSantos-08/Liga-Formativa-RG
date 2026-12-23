@@ -540,7 +540,7 @@ function renderizarUltimosResultados() {
                     </span>
 
                     <strong>
-                        ${partido.resueltoPorDefault === true ? "DEFAULT" : golesLocal + " - " + golesVisitante}
+                        ${partido.resueltoPorDefault === true ? ((partido.tipoResultado === "doble_default" || partido.dobleDefault === true) ? "DOBLE DEFAULT" : "DEFAULT") : golesLocal + " - " + golesVisitante}
                     </strong>
 
                     <span>

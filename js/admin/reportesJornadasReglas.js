@@ -87,7 +87,7 @@ export function filtrarPendientes(filas,{desde,hasta,categoriaId="",alcance},aho
     return filas.filter(r=>r.numero>=desde && r.numero<=hasta && r.ambito===alcance && (!categoriaId || r.categoriaId===categoriaId)).map(r=>({...r,pendiente:estadoPendiente(r.p,r.c,ahora)})).filter(r=>r.pendiente);
 }
 export function marcador(p) {
-    if (p.resueltoPorDefault) return p.ganadorId && p.ganadorId === p.localId ? "Default: ganó local" : p.ganadorId && p.ganadorId === p.visitanteId ? "Default: ganó visitante" : "Resuelto por default";
+    if (p.resueltoPorDefault) return p.tipoResultado === "doble_default" || p.dobleDefault === true ? "Doble default" : p.ganadorId && p.ganadorId === p.localId ? "Default: ganó local" : p.ganadorId && p.ganadorId === p.visitanteId ? "Default: ganó visitante" : "Resuelto por default";
     const a = p.golesLocal ?? p.marcadorLocal, b = p.golesVisitante ?? p.marcadorVisitante;
     return a !== null && a !== undefined && a !== "" && b !== null && b !== undefined && b !== "" ? `${a} - ${b}` : "";
 }

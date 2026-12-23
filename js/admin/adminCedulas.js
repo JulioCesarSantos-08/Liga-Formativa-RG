@@ -1,4 +1,4 @@
-import { ladoGanadorDefault, textoResultadoDefault } from "../resultadosDefault.js";
+import { ladoGanadorDefault, textoResultadoDefault, esDobleDefault } from "../resultadosDefault.js";
 import {
     collection,
     getDocs
@@ -1309,6 +1309,7 @@ function obtenerResultado(
     partido,
     cedula
 ) {
+    if (esDobleDefault(partido)) return "Doble default";
     const lado = ladoGanadorDefault(partido);
     if (lado) return "Default: ganó " + (lado === "local" ? "local" : "visitante");
 

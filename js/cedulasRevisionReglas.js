@@ -46,7 +46,7 @@ export function validarResultadoCedula(c,p) {
 export function resultadoPendiente() {
     return {estado:"proximo",resultadoRegistrado:false,cedulaCreada:false,cedulaId:null,
         golesLocal:null,golesVisitante:null,huboPenales:false,penalesLocal:null,penalesVisitante:null,
-        resueltoPorDefault:false,tipoResultado:null,partidoDisputado:null,ganadorId:null,perdedorId:null,
+        resueltoPorDefault:false,dobleDefault:false,tipoResultado:null,partidoDisputado:null,ganadorId:null,perdedorId:null,
         motivoDefault:"",resueltoPorUid:null,resueltoPorNombre:"",resueltoEn:null,finalizadoEn:null};
 }
 export function suspensionTrasRevision(jugador, anteriores, posteriores, id, partidoId) {

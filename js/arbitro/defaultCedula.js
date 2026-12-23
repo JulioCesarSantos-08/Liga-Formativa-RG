@@ -12,7 +12,8 @@ import { usuarioTieneRol } from "../permisosUsuario.js";
 import {
     construirResultadoDefault,
     validarCierreDisponible,
-    textoResultadoDefault
+    textoResultadoDefault,
+    esDobleDefault
 } from "../resultadosDefault.js";
 
 async function guardarProtegido(partidoId,resolver,opciones={}) {
@@ -152,7 +153,7 @@ export async function resolverDefault(
                     usuarioNombre: nombre,
                     usuarioRol: perfil.rol,
                     modulo: "CÉDULAS",
-                    accion: "VICTORIA POR DEFAULT",
+                    accion: esDobleDefault(resultado) ? "DOBLE DEFAULT" : "VICTORIA POR DEFAULT",
                     descripcion:
                         textoResultadoDefault({
                             ...partido,
@@ -230,7 +231,9 @@ export function instalarDefaultCedula({
     if (partido.resueltoPorDefault === true) {
         elemento(
             "p",
-            "Cédula cerrada por default. " +
+            (esDobleDefault(partido)
+                ? "Doble default registrado. Ambos equipos suman un partido jugado y una derrota; no reciben puntos ni goles. "
+                : "Cédula cerrada por default. ") +
             (partido.motivoDefault || "") +
             " · Sin goles ni incidencias de jugadores.",
             panel
@@ -270,19 +273,19 @@ export function instalarDefaultCedula({
 
     elemento(
         "h2",
-        "Victoria por default",
+        "Resolver por default",
         modal
     ).id = "dfTitulo";
 
     elemento(
         "p",
-        "La cédula quedará cerrada. El ganador recibe 3 puntos y el otro equipo registra una derrota. No se suman goles ni estadísticas de jugadores.",
+        "Elige un ganador por default o registra doble default. En doble default ambos cuentan un partido jugado y una derrota; ninguno recibe puntos ni goles.",
         modal
     );
 
     const etiqueta = elemento(
         "label",
-        "¿A qué equipo se le da la victoria?",
+        "Resolución del partido",
         modal
     );
 
@@ -292,9 +295,10 @@ export function instalarDefaultCedula({
     ganador.id = "dfGanador";
 
     for (const [valor, texto] of [
-        ["", "Selecciona el ganador"],
+        ["", "Selecciona una opción"],
         ["local", partido.localNombre || "Local"],
-        ["visitante", partido.visitanteNombre || "Visitante"]
+        ["visitante", partido.visitanteNombre || "Visitante"],
+        ["doble", "Doble default · ambos equipos pierden"]
     ]) {
         const opcion = elemento("option", texto, ganador);
         opcion.value = valor;
